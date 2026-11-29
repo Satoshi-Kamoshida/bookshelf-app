@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -54,7 +55,7 @@ class User extends Authenticatable
     /**
      * お気に入り登録した書籍（多対多）
      */
-    public function favorites()
+    public function favoriteBooks(): BelongsToMany
     {
         return $this->belongsToMany(Book::class, 'favorites')
             ->withTimestamps();
@@ -71,7 +72,7 @@ class User extends Authenticatable
     /**
      * いいねしたレビュー（多対多）
      */
-    public function likes()
+    public function likedreviews()
     {
         return $this->belongsToMany(Review::class, 'review_likes')
             ->withTimestamps();
