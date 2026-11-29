@@ -13,6 +13,7 @@ class Book extends Model
      * マスアサインメント可能な属性を定義する。
      */
     protected $fillable = [
+        'user_id',
         'title',
         'author',
         'isbn',

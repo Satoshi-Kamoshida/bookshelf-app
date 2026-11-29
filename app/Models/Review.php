@@ -13,6 +13,8 @@ class Review extends Model
      * マスアサインメント可能な属性を定義する。
      */
     protected $fillable = [
+        'user_id',
+        'book_id',
         'rating',
         'comment',
     ];
@@ -28,7 +30,7 @@ class Review extends Model
     /**
      * いいねしたユーザーとのリレーション（多対多）
      */
-    public function likedusers()
+    public function likedByUsers()
     {
         return $this->belongsToMany(User::class, 'review_likes')
             ->withTimestamps();
