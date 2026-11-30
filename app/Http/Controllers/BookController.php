@@ -12,7 +12,7 @@ class BookController extends Controller
     public function index()
     {
 
-        $books = Book::paginate(10);
+        $books = Book::orderBy('id')->paginate(10);
 
         return view('books.index', compact('books'));
     }
@@ -56,8 +56,8 @@ class BookController extends Controller
 
     public function update(UpdateBookRequest $request, Book $book)
     {
-        $this->authorize('update',$book);
-        
+        $this->authorize('update', $book);
+
         $validated = $request->validated();
 
         $genreIds = $validated['genres'];
