@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\IndexBookRequest;
-use App\Http\Requests\StoreBookRequest;
+use App\Http\Requests\Api\StoreBookRequest;
 use App\Http\Requests\UpdateBookRequest;
 use App\Http\Resources\BookResource;
 use App\Models\Book;
@@ -48,7 +48,7 @@ class BookController extends Controller
         return new BookResource($book);
     }
 
-    public function store (StoreBookRequest $request)
+    public function store(StoreBookRequest $request)
     {
         $validated = $request->validated();
 
