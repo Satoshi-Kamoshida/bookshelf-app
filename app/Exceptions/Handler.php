@@ -4,7 +4,6 @@ namespace App\Exceptions;
 
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Override;
-use PHPUnit\Event\Code\Throwable as CodeThrowable;
 use Throwable;
 
 class Handler extends ExceptionHandler

@@ -37,7 +37,7 @@ class FavoriteSeeder extends Seeder
             $favoriteBookIds = $selectedBooks->pluck('id')->toArray();
 
             // ユーザーと複数の書籍を同期
-            $user->favorites()->syncWithoutDetaching($favoriteBookIds);
+            $user->favoriteBooks()->syncWithoutDetaching($favoriteBookIds);
 
         }
     }

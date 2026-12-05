@@ -1,0 +1,145 @@
+<?php
+
+namespace Tests\Feature\Api\V1;
+
+use App\Models\Book;
+use App\Models\Genre;
+use App\Models\Review;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class BookTest extends TestCase
+{
+    use RefreshDatabase;
+
+    // APIで書籍一覧を1ページ10件ずつ取得できること
+    public function test_api_lists_books_with_ten_items_per_page(): void
+    {
+        Book::factory()->count(12)->create();
+        $response = $this->getJson('/api/v1/books')->assertOk()
+            ->assertJsonStructure(['data' => [['id', 'title', 'author', 'isbn', 'genres']], 'links', 'meta']);
+        $this->assertCount(10, $response->json('data'));
+    }
+
+    // APIでキーワードおよびジャンルによる書籍の絞り込みができること
+    public function test_api_filters_by_keyword_and_genre(): void
+    {
+        $genre = Genre::factory()->create();
+        $book = Book::factory()->create(['title' => 'Laravel入門']);
+        $book->genres()->attach($genre);
+        Book::factory()->create(['title' => '別の書籍']);
+        $this->getJson('/api/v1/books?keyword=Laravel')->assertOk()
+            ->assertJsonFragment(['title' => 'Laravel入門'])->assertJsonMissing(['title' => '別の書籍']);
+        $this->getJson('/api/v1/books?genre_id='.$genre->id)->assertOk()
+            ->assertJsonFragment(['title' => 'Laravel入門']);
+    }
+
+    // 存在しない書籍IDで詳細取得APIを実行した場合に404エラーが返されること
+    public function test_api_returns_404_for_nonexistent_book(): void
+    {
+        $this->getJson('/api/v1/books/999999')
+            ->assertNotFound();
+    }
+
+    // 存在しない書籍IDで更新APIを実行した場合に404エラーが返されること
+    public function test_api_cannot_update_nonexistent_book(): void
+    {
+        $genre = Genre::factory()->create();
+
+        $data = [
+            'title' => '更新後の書籍',
+            'author' => 'テスト著者',
+            'isbn' => '9784123456789',
+            'published_date' => now()->subYear()->toDateString(),
+            'description' => '説明',
+            'image_url' => 'https://example.com/book.jpg',
+            'genres' => [$genre->id],
+        ];
+
+        $this->putJson('/api/v1/books/999999', $data)
+            ->assertNotFound();
+    }
+
+    // APIで書籍詳細と関連するジャンルおよびレビューを取得できること
+    public function test_api_shows_book_genres_and_reviews(): void
+    {
+        $book = Book::factory()->create();
+        $genre = Genre::factory()->create();
+        $book->genres()->attach($genre);
+        Review::factory()->for($book)->create(['comment' => 'APIレビュー']);
+        $this->getJson('/api/v1/books/'.$book->id)->assertOk()
+            ->assertJsonPath('data.id', $book->id)
+            ->assertJsonFragment(['name' => $genre->name])
+            ->assertJsonFragment(['comment' => 'APIレビュー']);
+    }
+
+    // APIで不正なジャンルを指定した場合にバリデーションエラーが返されること
+    public function test_api_rejects_invalid_genre_filter(): void
+    {
+        $this->getJson('/api/v1/books?genre_id=999999')
+            ->assertUnprocessable()->assertJsonValidationErrors('genre_id');
+    }
+
+    // APIで書籍の登録・更新・削除ができること
+    public function test_api_can_create_update_and_delete_book(): void
+    {
+        $user = User::factory()->create();
+        $genre = Genre::factory()->create();
+        $payload = [
+            'user_id' => $user->id,
+            'title' => 'API書籍',
+            'author' => 'API著者',
+            'isbn' => '9784123456789',
+            'published_date' => now()->subYear()->toDateString(),
+            'description' => null,
+            'image_url' => null,
+            'genres' => [$genre->id],
+        ];
+        $created = $this->postJson('/api/v1/books', $payload)->assertCreated()
+            ->assertJsonPath('data.title', 'API書籍');
+        $id = $created->json('data.id');
+        $payload['title'] = 'API更新後';
+        $payload['isbn'] = '9784987654321';
+        $this->putJson('/api/v1/books/'.$id, $payload)->assertOk()
+            ->assertJsonPath('data.title', 'API更新後');
+        $this->deleteJson('/api/v1/books/'.$id)->assertNoContent();
+        $this->assertDatabaseMissing('books', ['id' => $id]);
+    }
+
+    // 不正な書籍情報で登録APIを実行した場合にバリデーションエラーが返され、書籍が登録されないこと
+    public function test_api_rejects_invalid_book_data(): void
+    {
+        $user = User::factory()->create();
+
+        $genre = Genre::factory()->create();
+
+        $data = [
+            'user_id' => $user->id,
+            'title' => '',
+            'author' => 'テスト著者',
+            'isbn' => '123',
+            'published_date' => now()->addDay()->toDateString(),
+            'description' => '説明',
+            'image_url' => 'https://example.com/book.jpg',
+            'genres' => [$genre->id],
+        ];
+
+        $this->postJson('/api/v1/books', $data)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'title',
+                'isbn',
+                'published_date',
+            ]);
+
+        $this->assertDatabaseCount('books', 0);
+    }
+
+    // 存在しない書籍IDで削除APIを実行した場合に404エラーが返されること
+    public function test_api_cannot_delete_nonexistent_book(): void
+    {
+        $this->deleteJson('/api/v1/books/999999')
+            ->assertNotFound();
+    }
+}

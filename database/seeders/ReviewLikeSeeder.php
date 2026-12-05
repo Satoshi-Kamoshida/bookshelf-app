@@ -32,7 +32,7 @@ class ReviewLikeSeeder extends Seeder
             $reviewLikeUserIds = $selectedUsers->pluck('id')->toArray();
 
             // レビューと複数のユーザーを同期
-            $review->likedusers()->syncWithoutDetaching($reviewLikeUserIds);
+            $review->likedByUsers()->syncWithoutDetaching($reviewLikeUserIds);
 
         }
     }
