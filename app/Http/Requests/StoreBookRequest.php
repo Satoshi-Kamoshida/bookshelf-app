@@ -27,7 +27,7 @@ class StoreBookRequest extends FormRequest
             'title' => ['required', 'string'],
             'author' => ['required', 'string'],
             'isbn' => ['required', 'string', 'regex:/^[0-9]{13}$/', Rule::unique('books', 'isbn')],
-            'published_date' => ['required', 'date', 'before_or_equal:today'],
+            'published_date' => ['nullable', 'date', 'before_or_equal:today'],
             'description' => ['nullable', 'string'],
             'image_url' => ['nullable', 'url', 'max:2048'],
             'genres' => ['required', 'array', 'min:1'],

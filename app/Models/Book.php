@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Book extends Model
 {
@@ -20,6 +21,10 @@ class Book extends Model
         'published_date',
         'description',
         'image_url',
+    ];
+
+    protected $casts = [
+        'published_date' => 'date',
     ];
 
     /**
@@ -54,5 +59,13 @@ class Book extends Model
     {
         return $this->belongsToMany(Genre::class)
             ->withTimestamps();
+    }
+
+    /**
+     * 書籍に紐づく読書計画を取得する。
+     */
+    public function readingPlans(): HasMany
+    {
+        return $this->hasMany(ReadingPlan::class);
     }
 }
