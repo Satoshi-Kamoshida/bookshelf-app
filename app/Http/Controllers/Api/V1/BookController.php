@@ -1,18 +1,25 @@
 <?php
 
-namespace App\Http\Controllers\Api;
+namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\IndexBookRequest;
-use App\Http\Requests\Api\StoreBookRequest;
+use App\Http\Requests\StoreBookRequest;
 use App\Http\Requests\UpdateBookRequest;
 use App\Http\Resources\BookResource;
 use App\Models\Book;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
 class BookController extends Controller
 {
-    public function index(IndexBookRequest $request)
+    /**
+     * 書籍一覧を検索条件に応じて取得する。
+     */
+    public function index(IndexBookRequest $request): AnonymousResourceCollection
     {
         $validated = $request->validated();
 
@@ -20,15 +27,15 @@ class BookController extends Controller
             ->with('genres')
             ->withAvg('reviews', 'rating')
             ->withCount('reviews')
-            ->when($validated['keyword'] ?? null, function ($query, $keyword) {
-                $query->where(function ($query) use ($keyword) {
+            ->when($validated['keyword'] ?? null, function (Builder $query, string $keyword): void {
+                $query->where(function (Builder $query) use ($keyword): void {
                     $query->where('title', 'like', "%{$keyword}%")
                         ->orWhere('author', 'like', "%{$keyword}%")
                         ->orWhere('isbn', 'like', "%{$keyword}%");
                 });
             })
-            ->when($validated['genre_id'] ?? null, function ($query, $genreId) {
-                $query->whereHas('genres', function ($query) use ($genreId) {
+            ->when($validated['genre_id'] ?? null, function (Builder $query, int|string $genreId): void {
+                $query->whereHas('genres', function (Builder $query) use ($genreId): void {
                     $query->where('genres.id', $genreId);
                 });
             })
@@ -38,7 +45,10 @@ class BookController extends Controller
         return BookResource::collection($books);
     }
 
-    public function show(Book $book)
+    /**
+     * 指定された書籍の詳細情報を取得する。
+     */
+    public function show(Book $book): BookResource
     {
         $book->load([
             'genres',
@@ -48,16 +58,21 @@ class BookController extends Controller
         return new BookResource($book);
     }
 
-    public function store(StoreBookRequest $request)
+    /**
+     * 認証済みユーザーの書籍を新規登録する。
+     */
+    public function store(StoreBookRequest $request): JsonResponse
     {
         $validated = $request->validated();
 
         $genreIds = $validated['genres'];
         unset($validated['genres']);
 
-        $book = DB::transaction(function () use ($validated, $genreIds) {
+        $validated['user_id'] = $request->user()->id;
 
+        $book = DB::transaction(function () use ($validated, $genreIds): Book {
             $book = Book::create($validated);
+
             $book->genres()->sync($genreIds);
 
             return $book;
@@ -70,15 +85,21 @@ class BookController extends Controller
             ->setStatusCode(201);
     }
 
-    public function update(UpdateBookRequest $request, Book $book)
+    /**
+     * 所有者が登録済みの書籍情報を更新する。
+     */
+    public function update(UpdateBookRequest $request, Book $book): JsonResponse
     {
+        $this->authorize('update', $book);
+
         $validated = $request->validated();
 
         $genreIds = $validated['genres'];
         unset($validated['genres']);
 
-        DB::transaction(function () use ($book, $validated, $genreIds) {
+        DB::transaction(function () use ($book, $validated, $genreIds): void {
             $book->update($validated);
+
             $book->genres()->sync($genreIds);
         });
 
@@ -89,8 +110,13 @@ class BookController extends Controller
             ->setStatusCode(200);
     }
 
-    public function destroy(Book $book)
+    /**
+     * 所有者が登録済みの書籍を削除する。
+     */
+    public function destroy(Book $book): Response
     {
+        $this->authorize('delete', $book);
+
         $book->delete();
 
         return response()->noContent();
