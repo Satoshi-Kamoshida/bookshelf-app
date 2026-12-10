@@ -7,6 +7,7 @@ use App\Models\Genre;
 use App\Models\Review;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class BookTest extends TestCase
@@ -42,9 +43,12 @@ class BookTest extends TestCase
             ->assertNotFound();
     }
 
-    // 存在しない書籍IDで更新APIを実行した場合に404エラーが返されること
+    // 認証済みユーザーが存在しない書籍を更新した場合に404エラーが返されること
     public function test_api_cannot_update_nonexistent_book(): void
     {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
         $genre = Genre::factory()->create();
 
         $data = [
@@ -81,11 +85,14 @@ class BookTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('genre_id');
     }
 
-    // APIで書籍の登録・更新・削除ができること
+    // 認証済みユーザーが自身の書籍を登録・更新・削除できること
     public function test_api_can_create_update_and_delete_book(): void
     {
         $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
         $genre = Genre::factory()->create();
+
         $payload = [
             'user_id' => $user->id,
             'title' => 'API書籍',
@@ -98,19 +105,30 @@ class BookTest extends TestCase
         ];
         $created = $this->postJson('/api/v1/books', $payload)->assertCreated()
             ->assertJsonPath('data.title', 'API書籍');
+
         $id = $created->json('data.id');
+
         $payload['title'] = 'API更新後';
         $payload['isbn'] = '9784987654321';
+
         $this->putJson('/api/v1/books/'.$id, $payload)->assertOk()
             ->assertJsonPath('data.title', 'API更新後');
+
+        $this->assertDatabaseHas('books', [
+            'id' => $id,
+            'user_id' => $user->id,
+            'title' => 'API更新後',
+        ]);
+
         $this->deleteJson('/api/v1/books/'.$id)->assertNoContent();
         $this->assertDatabaseMissing('books', ['id' => $id]);
     }
 
-    // 不正な書籍情報で登録APIを実行した場合にバリデーションエラーが返され、書籍が登録されないこと
+    // 認証済みユーザーが不正な書籍情報を送信した場合にバリデーションエラーが返され、書籍が登録されないこと
     public function test_api_rejects_invalid_book_data(): void
     {
         $user = User::factory()->create();
+        Sanctum::actingAs($user);
 
         $genre = Genre::factory()->create();
 
@@ -136,10 +154,184 @@ class BookTest extends TestCase
         $this->assertDatabaseCount('books', 0);
     }
 
-    // 存在しない書籍IDで削除APIを実行した場合に404エラーが返されること
+    // 認証済みユーザーが存在しない書籍を削除した場合に404エラーが返されること
     public function test_api_cannot_delete_nonexistent_book(): void
     {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
         $this->deleteJson('/api/v1/books/999999')
             ->assertNotFound();
+    }
+
+    // 書籍登録・更新API用の正常なリクエストデータを生成する。
+    private function bookData(array $overrides = []): array
+    {
+        $genre = Genre::factory()->create();
+
+        return array_merge([
+            'title' => 'APIテスト書籍',
+            'author' => 'テスト著者',
+            'isbn' => '9784123456789',
+            'published_date' => now()->subYear()->toDateString(),
+            'description' => 'テスト用の説明',
+            'image_url' => null,
+            'genres' => [$genre->id],
+        ], $overrides);
+    }
+
+    // 未認証ユーザーが書籍登録APIを実行した場合、401エラーが返され、書籍が登録されないこと。
+    public function test_unauthenticated_user_cannot_create_book(): void
+    {
+        $data = $this->bookData();
+
+        $this->postJson('/api/v1/books', $data)
+            ->assertUnauthorized();
+
+        $this->assertDatabaseCount('books', 0);
+    }
+
+    // 未認証ユーザーが書籍更新APIを実行した場合、401エラーが返され、書籍情報が更新されないこと。
+
+    public function test_unauthenticated_user_cannot_update_book(): void
+    {
+        $book = Book::factory()->create([
+            'title' => '更新前の書籍',
+        ]);
+
+        $data = $this->bookData([
+            'title' => '更新後の書籍',
+            'isbn' => $book->isbn,
+        ]);
+
+        $this->putJson('/api/v1/books/'.$book->id, $data)
+            ->assertUnauthorized();
+
+        $this->assertDatabaseHas('books', [
+            'id' => $book->id,
+            'title' => '更新前の書籍',
+        ]);
+    }
+
+    // 未認証ユーザーが書籍削除APIを実行した場合、401エラーが返され、書籍が削除されないこと。
+    public function test_unauthenticated_user_cannot_delete_book(): void
+    {
+        $book = Book::factory()->create();
+
+        $this->deleteJson('/api/v1/books/'.$book->id)
+            ->assertUnauthorized();
+
+        $this->assertDatabaseHas('books', [
+            'id' => $book->id,
+        ]);
+    }
+
+    // 認証済みユーザーが他人の書籍を更新した場合、403エラーが返され、書籍情報が更新されないこと。
+    public function test_non_owner_cannot_update_book(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+
+        $book = Book::factory()->create([
+            'user_id' => $owner->id,
+            'title' => '更新前の書籍',
+        ]);
+
+        Sanctum::actingAs($other);
+
+        $data = $this->bookData([
+            'title' => '不正な更新',
+            'isbn' => $book->isbn,
+        ]);
+
+        $this->putJson('/api/v1/books/'.$book->id, $data)
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('books', [
+            'id' => $book->id,
+            'user_id' => $owner->id,
+            'title' => '更新前の書籍',
+        ]);
+    }
+
+    // 認証済みユーザーが他人の書籍を削除した場合、403エラーが返され、書籍が削除されないこと。
+    public function test_non_owner_cannot_delete_book(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+
+        $book = Book::factory()->create([
+            'user_id' => $owner->id,
+        ]);
+
+        Sanctum::actingAs($other);
+
+        $this->deleteJson('/api/v1/books/'.$book->id)
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('books', [
+            'id' => $book->id,
+            'user_id' => $owner->id,
+        ]);
+    }
+
+    // 他人のuser_idを送信しても、認証済みユーザーのIDで書籍が登録されること。
+    public function test_user_cannot_spoof_book_owner(): void
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+
+        Sanctum::actingAs($user);
+
+        $data = $this->bookData([
+            'user_id' => $other->id,
+        ]);
+
+        $response = $this->postJson('/api/v1/books', $data)
+            ->assertCreated();
+
+        $bookId = $response->json('data.id');
+
+        $this->assertDatabaseHas('books', [
+            'id' => $bookId,
+            'user_id' => $user->id,
+        ]);
+
+        $this->assertDatabaseMissing('books', [
+            'id' => $bookId,
+            'user_id' => $other->id,
+        ]);
+    }
+
+    // 有効なBearerトークンを使用して書籍登録APIを実行し、トークン所有者のIDで書籍が登録されること。
+    public function test_api_accepts_valid_bearer_token(): void
+    {
+        $user = User::factory()->create();
+
+        $token = $user->createToken('test-token')->plainTextToken;
+
+        $data = $this->bookData();
+
+        $response = $this->withToken($token)
+            ->postJson('/api/v1/books', $data)
+            ->assertCreated();
+
+        $this->assertDatabaseHas('books', [
+            'id' => $response->json('data.id'),
+            'user_id' => $user->id,
+            'title' => $data['title'],
+        ]);
+    }
+
+    // 無効なBearerトークンを使用した場合、401エラーが返され、書籍が登録されないこと。
+    public function test_api_rejects_invalid_bearer_token(): void
+    {
+        $data = $this->bookData();
+
+        $this->withToken('invalid-token')
+            ->postJson('/api/v1/books', $data)
+            ->assertUnauthorized();
+
+        $this->assertDatabaseCount('books', 0);
     }
 }
