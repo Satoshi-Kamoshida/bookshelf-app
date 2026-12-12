@@ -334,4 +334,68 @@ class BookTest extends TestCase
 
         $this->assertDatabaseCount('books', 0);
     }
+
+    // 出版日がNULLでもAPIから書籍を登録できること。
+    public function test_api_can_create_book_without_published_date(): void
+    {
+        $user = User::factory()->create();
+
+        Sanctum::actingAs($user);
+
+        $data = $this->bookData([
+            'published_date' => null,
+        ]);
+
+        $this->postJson('/api/v1/books', $data)
+            ->assertCreated()
+            ->assertJsonStructure([
+                'data' => ['published_date'],
+            ])
+            ->assertJsonPath('data.published_date', null);
+
+        $this->assertDatabaseHas('books', [
+            'isbn' => $data['isbn'],
+            'user_id' => $user->id,
+            'published_date' => null,
+        ]);
+    }
+
+    // APIから出版日をNULLに更新できること。
+    public function test_api_can_update_published_date_to_null(): void
+    {
+        $user = User::factory()->create();
+
+        $book = Book::factory()->create([
+            'user_id' => $user->id,
+            'published_date' => '2025-04-01',
+        ]);
+
+        Sanctum::actingAs($user);
+
+        $data = $this->bookData([
+            'isbn' => $book->isbn,
+            'published_date' => null,
+        ]);
+
+        $this->putJson("/api/v1/books/{$book->id}", $data)
+            ->assertOk()
+            ->assertJsonStructure([
+                'data' => ['published_date'],
+            ])
+            ->assertJsonPath('data.published_date', null);
+
+        $this->assertNull($book->refresh()->published_date);
+    }
+
+    // APIの出版日がY-m-d形式で返されること。
+    public function test_api_returns_published_date_in_date_format(): void
+    {
+        $book = Book::factory()->create([
+            'published_date' => '2025-04-01',
+        ]);
+
+        $this->getJson("/api/v1/books/{$book->id}")
+            ->assertOk()
+            ->assertJsonPath('data.published_date', '2025-04-01');
+    }
 }

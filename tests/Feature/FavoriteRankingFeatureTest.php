@@ -170,4 +170,27 @@ class FavoriteRankingFeatureTest extends TestCase
             return $rankedBooks->isEmpty();
         });
     }
+
+    // ランキング書籍のレビュー件数を取得できること。
+    public function test_ranking_books_include_reviews_count(): void
+    {
+        $book = Book::factory()->create();
+
+        Review::factory()->count(3)->create([
+            'book_id' => $book->id,
+            'rating' => 5,
+        ]);
+
+        $response = $this->get(route('ranking.index'));
+
+        $response->assertOk();
+
+        $rankedBooks = $response->viewData('rankedBooks');
+
+        $this->assertCount(1, $rankedBooks);
+        $this->assertEquals(
+            3,
+            $rankedBooks->first()->reviews_count
+        );
+    }
 }
