@@ -252,4 +252,84 @@ class BookFeatureTest extends TestCase
             'id' => $user->id,
         ]);
     }
+
+    // 出版日未入力でも書籍を登録できること。
+    public function test_user_can_create_book_without_published_date(): void
+    {
+        $user = User::factory()->create();
+        $genre = Genre::factory()->create();
+
+        $this->actingAs($user)
+            ->post(route('books.store'), [
+                'title' => '出版日未入力の書籍',
+                'author' => 'テスト著者',
+                'isbn' => '9784123456789',
+                'genres' => [$genre->id],
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('books.index'));
+
+        $this->assertDatabaseHas('books', [
+            'isbn' => '9784123456789',
+            'user_id' => $user->id,
+            'published_date' => null,
+        ]);
+    }
+
+    // 出版日をNULLに更新できること。
+    public function test_owner_can_update_published_date_to_null(): void
+    {
+        $user = User::factory()->create();
+        $genre = Genre::factory()->create();
+
+        $book = Book::factory()->create([
+            'user_id' => $user->id,
+            'published_date' => '2025-04-01',
+        ]);
+
+        $this->actingAs($user)
+            ->put(route('books.update', $book), [
+                'title' => $book->title,
+                'author' => $book->author,
+                'isbn' => $book->isbn,
+                'published_date' => null,
+                'genres' => [$genre->id],
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('books.index'));
+
+        $this->assertNull($book->refresh()->published_date);
+    }
+
+    // 出版日がNULLの書籍詳細を表示できること。
+    public function test_public_can_view_book_without_published_date(): void
+    {
+        $book = Book::factory()->create([
+            'published_date' => null,
+        ]);
+
+        $this->get(route('books.show', $book))
+            ->assertOk()
+            ->assertViewHas('book', function (Book $viewBook): bool {
+                return $viewBook->published_date === null;
+            });
+    }
+
+    // 出版日がNULLの書籍編集画面を表示できること。
+    public function test_owner_can_edit_book_without_published_date(): void
+    {
+        $user = User::factory()->create();
+
+        $book = Book::factory()->create([
+            'user_id' => $user->id,
+            'published_date' => null,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('books.edit', $book))
+            ->assertOk()
+            ->assertViewHas('book', function (Book $viewBook): bool {
+                return $viewBook->published_date === null;
+            });
+    }
 }
