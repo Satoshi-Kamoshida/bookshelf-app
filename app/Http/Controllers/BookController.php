@@ -2,19 +2,59 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\IndexBookRequest;
 use App\Http\Requests\StoreBookRequest;
 use App\Http\Requests\UpdateBookRequest;
 use App\Models\Book;
 use App\Models\Genre;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\View\View;
 
 class BookController extends Controller
 {
-    public function index()
+    // 書籍一覧を検索・絞り込み・並び替えして表示する。
+    public function index(IndexBookRequest $request): View
     {
+        $validated = $request->validated();
 
-        $books = Book::orderBy('id')->paginate(10);
+        $query = Book::query()
+            ->with('genres')
+            ->withAvg('reviews', 'rating')
+            ->when(
+                isset($validated['keyword']),
+                function (Builder $query) use ($validated): void {
+                    $keyword = $validated['keyword'];
 
-        return view('books.index', compact('books'));
+                    $query->where(function (Builder $query) use ($keyword): void {
+                        $query->where('title', 'like', "%{$keyword}%")
+                            ->orWhere('author', 'like', "%{$keyword}%");
+                    });
+                }
+            )
+            ->when(
+                $validated['genre'] ?? null,
+                function (Builder $query, int|string $genreId): void {
+                    $query->whereHas('genres', function (Builder $query) use ($genreId): void {
+                        $query->where('genres.id', $genreId);
+                    });
+                }
+            );
+
+        match ($validated['sort'] ?? 'newest') {
+            'oldest' => $query->orderBy('created_at')->orderBy('id'),
+            'title' => $query->orderBy('title')->orderBy('id'),
+            'rating' => $query->orderByDesc('reviews_avg_rating')->orderByDesc('id'),
+            'newest' => $query->orderByDesc('created_at')->orderByDesc('id'),
+        };
+
+        /** @var LengthAwarePaginator $books */
+        $books = $query->paginate(10);
+        $books->withQueryString();
+
+        $genres = Genre::all();
+
+        return view('books.index', compact('books', 'genres'));
     }
 
     public function show(Book $book)
