@@ -2,13 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\GoogleBooksConfigurationException;
+use App\Exceptions\GoogleBooksResponseException;
 use App\Http\Requests\IndexBookRequest;
+use App\Http\Requests\SearchBookByIsbnRequest;
 use App\Http\Requests\StoreBookRequest;
 use App\Http\Requests\UpdateBookRequest;
 use App\Models\Book;
 use App\Models\Genre;
+use App\Services\GoogleBooksService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
 class BookController extends Controller
@@ -121,5 +129,62 @@ class BookController extends Controller
 
         return redirect()->route('books.index')
             ->with('success', '書籍を削除しました。');
+    }
+
+    // ISBNを指定して書籍情報を検索する。
+    public function searchByIsbn(
+        SearchBookByIsbnRequest $request,
+        GoogleBooksService $googleBooksService
+    ): JsonResponse {
+        $validated = $request->validated();
+
+        try {
+            $book = $googleBooksService->searchByIsbn($validated['isbn']);
+
+            if ($book === null) {
+                return response()->json([
+                    'error' => '該当する書籍が見つかりませんでした。',
+                ], 404);
+            }
+
+            return response()->json($book);
+
+        } catch (GoogleBooksConfigurationException $e) {
+            Log::error('Google Books APIの設定に問題があります。', [
+                'isbn' => $validated['isbn'],
+            ]);
+
+            return response()->json([
+                'error' => '書籍検索機能の設定に問題があります。',
+            ], 500);
+
+        } catch (ConnectionException $e) {
+            Log::warning('Google Books APIへの接続に失敗しました。', [
+                'isbn' => $validated['isbn'],
+            ]);
+
+            return response()->json([
+                'error' => 'Google Books APIに接続できませんでした。',
+            ], 503);
+
+        } catch (RequestException $e) {
+            Log::warning('Google Books APIが異常応答を返しました。', [
+                'isbn' => $validated['isbn'],
+                'status' => $e->response->status(),
+            ]);
+
+            return response()->json([
+                'error' => '書籍情報の取得に失敗しました。',
+            ], 502);
+
+        } catch (GoogleBooksResponseException $e) {
+            Log::warning('Google Books APIのレスポンス形式が不正です。', [
+                'isbn' => $validated['isbn'],
+            ]);
+
+            return response()->json([
+                'error' => '書籍情報の取得に失敗しました。',
+            ], 502);
+        }
     }
 }
