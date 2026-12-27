@@ -13,7 +13,7 @@ class IndexReadingPlanRequest extends FormRequest
         return true;
     }
 
-    // 状態絞り込みのバリデーションルール
+    // バリデーションルール
     public function rules(): array
     {
         return [

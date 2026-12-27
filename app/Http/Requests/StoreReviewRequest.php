@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreReviewRequest extends FormRequest
@@ -15,11 +14,7 @@ class StoreReviewRequest extends FormRequest
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
+    // バリデーションルール
     public function rules(): array
     {
         return [
@@ -28,11 +23,23 @@ class StoreReviewRequest extends FormRequest
         ];
     }
 
+    // バリデーションエラーメッセージで使用する属性名を定義
     public function attributes(): array
     {
         return [
             'rating' => '評価',
             'comment' => 'コメント',
+        ];
+    }
+
+    // バリデーションエラーメッセージ
+    public function messages(): array
+    {
+        return [
+            'rating.required' => '評価を選択してください。',
+            'rating.integer' => '評価は整数で入力してください。',
+            'rating.between' => '評価は1から5の範囲で選択してください。',
+            'comment.string' => 'コメントは文字列で入力してください。',
         ];
     }
 }

@@ -8,6 +8,7 @@ use Illuminate\Notifications\Notification;
 
 class ReadingPlanReminder extends Notification
 {
+    // 読書計画リマインダーの通知情報を受け取る。
     public function __construct(
         private ReadingPlan $readingPlan,
         private string $timing

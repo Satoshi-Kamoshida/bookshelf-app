@@ -21,7 +21,7 @@ class SearchBookByIsbnRequest extends FormRequest
         ]);
     }
 
-    // ISBN検索時のバリデーションルールを定義する。
+    // バリデーションルール
     public function rules(): array
     {
         return [
@@ -29,7 +29,7 @@ class SearchBookByIsbnRequest extends FormRequest
         ];
     }
 
-    // バリデーションエラーメッセージを定義する。
+    // バリデーションエラーメッセージ
     public function messages(): array
     {
         return [

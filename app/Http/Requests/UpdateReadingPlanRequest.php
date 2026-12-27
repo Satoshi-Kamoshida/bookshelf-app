@@ -18,7 +18,7 @@ class UpdateReadingPlanRequest extends FormRequest
             && $this->user()->can('update', $plan);
     }
 
-    // 読書計画更新時のバリデーションルールを定義する。
+    // バリデーションルール
     public function rules(): array
     {
         return [
@@ -61,7 +61,7 @@ class UpdateReadingPlanRequest extends FormRequest
         });
     }
 
-    // バリデーションエラーメッセージを定義する。
+    // バリデーションエラーメッセージ
     public function messages(): array
     {
         return [

@@ -14,26 +14,60 @@ class BookTest extends TestCase
 {
     use RefreshDatabase;
 
-    // APIで書籍一覧を1ページ10件ずつ取得できること
+    // デフォルトの取得件数および取得件数の指定が機能すること
     public function test_api_lists_books_with_ten_items_per_page(): void
     {
         Book::factory()->count(12)->create();
-        $response = $this->getJson('/api/v1/books')->assertOk()
-            ->assertJsonStructure(['data' => [['id', 'title', 'author', 'isbn', 'genres']], 'links', 'meta']);
+
+        $response = $this->getJson('/api/v1/books')
+            ->assertOk()
+            ->assertJsonStructure([
+                'data' => [['id', 'title', 'author', 'isbn', 'genres']],
+                'links',
+                'meta',
+            ]);
+
         $this->assertCount(10, $response->json('data'));
+
+        $this->getJson('/api/v1/books?per_page=5&page=2')
+            ->assertOk()
+            ->assertJsonCount(5, 'data')
+            ->assertJsonPath('meta.current_page', 2)
+            ->assertJsonPath('meta.per_page', 5);
     }
 
-    // APIでキーワードおよびジャンルによる書籍の絞り込みができること
+    // キーワードおよびジャンルによる書籍検索ができること
     public function test_api_filters_by_keyword_and_genre(): void
     {
         $genre = Genre::factory()->create();
-        $book = Book::factory()->create(['title' => 'Laravel入門']);
+
+        $book = Book::factory()->create([
+            'title' => 'Laravel入門',
+            'author' => 'テスト著者',
+            'isbn' => '9784111111111',
+        ]);
+
         $book->genres()->attach($genre);
-        Book::factory()->create(['title' => '別の書籍']);
-        $this->getJson('/api/v1/books?keyword=Laravel')->assertOk()
-            ->assertJsonFragment(['title' => 'Laravel入門'])->assertJsonMissing(['title' => '別の書籍']);
-        $this->getJson('/api/v1/books?genre_id='.$genre->id)->assertOk()
+
+        Book::factory()->create([
+            'title' => '0から学ぶPHP',
+            'author' => 'テスト著者',
+            'isbn' => '9784222222222',
+        ]);
+
+        $this->getJson('/api/v1/books?keyword=Laravel')
+            ->assertOk()
+            ->assertJsonFragment(['title' => 'Laravel入門'])
+            ->assertJsonMissing(['title' => '0から学ぶPHP']);
+
+        $this->getJson('/api/v1/books?genre_id='.$genre->id)
+            ->assertOk()
             ->assertJsonFragment(['title' => 'Laravel入門']);
+
+        $this->getJson('/api/v1/books?keyword=0')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.title', '0から学ぶPHP');
     }
 
     // 存在しない書籍IDで詳細取得APIを実行した場合に404エラーが返されること
@@ -78,11 +112,16 @@ class BookTest extends TestCase
             ->assertJsonFragment(['comment' => 'APIレビュー']);
     }
 
-    // APIで不正なジャンルを指定した場合にバリデーションエラーが返されること
-    public function test_api_rejects_invalid_genre_filter(): void
+    // 不正な検索・ページネーション条件が拒否されること
+    public function test_api_rejects_invalid_search_parameters(): void
     {
-        $this->getJson('/api/v1/books?genre_id=999999')
-            ->assertUnprocessable()->assertJsonValidationErrors('genre_id');
+        $this->getJson('/api/v1/books?genre_id=999999&page=0&per_page=101')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'genre_id',
+                'page',
+                'per_page',
+            ]);
     }
 
     // 認証済みユーザーが自身の書籍を登録・更新・削除できること

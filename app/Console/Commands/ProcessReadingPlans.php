@@ -118,7 +118,7 @@ class ProcessReadingPlans extends Command
         };
     }
 
-    // 重複通知を防止し、未送信の場合のみ通知する。
+    // 重複通知を防止し、未送信のリマインダーを送信する。
     private function sendReminder(
         User $user,
         ReadingPlan $plan,

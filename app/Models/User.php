@@ -46,15 +46,15 @@ class User extends Authenticatable
     ];
 
     /**
-     * 自分が登録した書籍（１対多）
+     * ユーザー自身が登録した書籍を取得する。
      */
-    public function books()
+    public function books(): HasMany
     {
         return $this->hasMany(Book::class);
     }
 
     /**
-     * お気に入り登録した書籍（多対多）
+     * ユーザーがお気に入り登録した書籍を取得する。
      */
     public function favoriteBooks(): BelongsToMany
     {
@@ -63,17 +63,17 @@ class User extends Authenticatable
     }
 
     /**
-     * 自分が投稿したレビュー（１対多）
+     * ユーザー自身が投稿したレビューを取得する。
      */
-    public function reviews()
+    public function reviews(): HasMany
     {
         return $this->hasMany(Review::class);
     }
 
     /**
-     * いいねしたレビュー（多対多）
+     * ユーザーがいいねしたレビューを取得する。
      */
-    public function likedreviews()
+    public function likedReviews(): BelongsToMany
     {
         return $this->belongsToMany(Review::class, 'review_likes')
             ->withTimestamps();

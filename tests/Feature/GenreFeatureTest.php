@@ -38,13 +38,36 @@ class GenreFeatureTest extends TestCase
         $this->assertDatabaseHas('genres', ['name' => 'テストジャンル']);
     }
 
-    // 登録済みのジャンル名ではジャンルを重複登録できないこと
-    public function test_genre_name_must_be_unique(): void
+    // ジャンル名の重複および最大文字数超過が拒否されること
+    public function test_genre_validation_rejects_invalid_name(): void
     {
-        $genre = Genre::factory()->create();
-        $this->actingAs(User::factory()->create())->from(route('genres.create'))
-            ->post(route('genres.store'), ['name' => $genre->name])
-            ->assertRedirect(route('genres.create'))->assertSessionHasErrors('name');
+        $genre = Genre::factory()->create([
+            'name' => '既存ジャンル',
+        ]);
+
+        $this->actingAs(User::factory()->create())
+            ->from(route('genres.create'))
+            ->post(route('genres.store'), [
+                'name' => $genre->name,
+            ])
+            ->assertSessionHasErrors('name');
+
+        $this->post(route('genres.store'), [
+            'name' => str_repeat('a', 256),
+        ])->assertSessionHasErrors('name');
+
+        $this->from(route('genres.edit', $genre))
+            ->put(route('genres.update', $genre), [
+                'name' => str_repeat('a', 256),
+            ])
+            ->assertSessionHasErrors('name');
+
+        $this->assertDatabaseHas('genres', [
+            'id' => $genre->id,
+            'name' => '既存ジャンル',
+        ]);
+
+        $this->assertDatabaseCount('genres', 1);
     }
 
     // ジャンル一覧で各ジャンルに紐付く書籍数を正しく取得できること
@@ -142,17 +165,33 @@ class GenreFeatureTest extends TestCase
         $this->assertDatabaseMissing('genres', ['id' => $genre->id]);
     }
 
-    // 書籍が紐付いているジャンルを更新・削除できないこと
-    public function test_genre_with_books_cannot_be_updated_or_deleted(): void
+    // 書籍が紐付いているジャンルは更新できるが、削除できないこと
+    public function test_genre_with_books_can_be_updated_but_not_deleted(): void
     {
         $genre = Genre::factory()->create();
         $book = Book::factory()->create();
+
         $book->genres()->attach($genre);
+
         $this->actingAs(User::factory()->create())
-            ->put(route('genres.update', $genre), ['name' => '変更不可'])
-            ->assertRedirect(route('genres.index'))->assertSessionHas('error');
+            ->put(route('genres.update', $genre), [
+                'name' => '変更後ジャンル',
+            ])
+            ->assertRedirect(route('genres.index'))
+            ->assertSessionHas('success');
+
         $this->delete(route('genres.destroy', $genre))
-            ->assertRedirect(route('genres.index'))->assertSessionHas('error');
-        $this->assertDatabaseHas('genres', ['id' => $genre->id]);
+            ->assertRedirect(route('genres.index'))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('genres', [
+            'id' => $genre->id,
+            'name' => '変更後ジャンル',
+        ]);
+
+        $this->assertDatabaseHas('book_genre', [
+            'book_id' => $book->id,
+            'genre_id' => $genre->id,
+        ]);
     }
 }

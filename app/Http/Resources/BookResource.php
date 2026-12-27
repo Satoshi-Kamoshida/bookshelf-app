@@ -2,16 +2,13 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Genre;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class BookResource extends JsonResource
 {
-    /**
-     * Transform the resource into an array.
-     *
-     * @return array<string, mixed>
-     */
+    // 書籍情報をAPIレスポンス用の配列に変換する。
     public function toArray(Request $request): array
     {
         return [
@@ -24,7 +21,7 @@ class BookResource extends JsonResource
             'image_url' => $this->image_url,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
-            'genres' => $this->genres->map(function ($genre) {
+            'genres' => $this->genres->map(function (Genre $genre): array {
                 return [
                     'id' => $genre->id,
                     'name' => $genre->name,

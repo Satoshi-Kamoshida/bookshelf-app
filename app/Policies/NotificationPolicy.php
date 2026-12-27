@@ -7,7 +7,9 @@ use Illuminate\Notifications\DatabaseNotification;
 
 class NotificationPolicy
 {
-    // 通知の既読処理を認可する。
+    /**
+     * 所有者による通知の既読処理を認可する。
+     */
     public function read(
         User $user,
         DatabaseNotification $notification

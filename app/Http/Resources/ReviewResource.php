@@ -7,11 +7,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class ReviewResource extends JsonResource
 {
-    /**
-     * Transform the resource into an array.
-     *
-     * @return array<string, mixed>
-     */
+    // レビュー情報をAPIレスポンス用の配列に変換する。
     public function toArray(Request $request): array
     {
         return [

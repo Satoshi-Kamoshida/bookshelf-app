@@ -12,7 +12,7 @@ class IndexBookRequest extends FormRequest
         return true;
     }
 
-    // 書籍一覧の検索条件を検証する。
+    // バリデーションルール
     public function rules(): array
     {
         return [
@@ -26,6 +26,7 @@ class IndexBookRequest extends FormRequest
         ];
     }
 
+    // バリデーションエラーメッセージ
     public function messages(): array
     {
         return [

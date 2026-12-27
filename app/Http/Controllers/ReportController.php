@@ -8,7 +8,9 @@ use Illuminate\View\View;
 
 class ReportController extends Controller
 {
-    // ログインユーザーの読書レポートを表示する。
+    /**
+     * ログインユーザーの読書レポートを表示する。
+     */
     public function index(ReadingReportService $readingReportService): View
     {
         /** @var User $user */
