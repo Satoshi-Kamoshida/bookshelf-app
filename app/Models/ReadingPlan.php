@@ -25,13 +25,17 @@ class ReadingPlan extends Model
         'completed_at' => 'datetime',
     ];
 
-    // 読書計画を作成したユーザーを取得する。
+    /**
+     * 読書計画を作成したユーザーを取得する。
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    // 読書計画の対象書籍を取得する。
+    /**
+     * 読書計画の対象書籍を取得する。
+     */
     public function book(): BelongsTo
     {
         return $this->belongsTo(Book::class);

@@ -8,7 +8,7 @@ use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 class Kernel extends ConsoleKernel
 {
     /**
-     * Define the application's command schedule.
+     * アプリケーションのバッチ処理スケジュールを設定する。
      */
     protected function schedule(Schedule $schedule): void
     {

@@ -13,7 +13,7 @@ class StoreReadingPlanRequest extends FormRequest
         return true;
     }
 
-    // 読書計画登録時のバリデーションルール
+    // バリデーションルール
     public function rules(): array
     {
         return [

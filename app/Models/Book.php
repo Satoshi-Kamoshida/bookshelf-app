@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Book extends Model
@@ -28,41 +30,41 @@ class Book extends Model
     ];
 
     /**
-     * 自分が登録した書籍（１対多）
+     * 書籍を登録したユーザーを取得する。
      */
-    public function user()
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
     /**
-     * お気に入り登録した書籍（多対多）
+     * 書籍をお気に入り登録したユーザーを取得する。
      */
-    public function favoritedusers()
+    public function favoritedUsers(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'favorites')
             ->withTimestamps();
     }
 
     /**
-     * レビューを投稿された書籍（１対多）
+     * 書籍に投稿されたレビューを取得する。
      */
-    public function reviews()
+    public function reviews(): HasMany
     {
         return $this->hasMany(Review::class);
     }
 
     /**
-     * ジャンルとのリレーション（多対多）
+     * 書籍に紐付くジャンルを取得する。
      */
-    public function genres()
+    public function genres(): BelongsToMany
     {
         return $this->belongsToMany(Genre::class)
             ->withTimestamps();
     }
 
     /**
-     * 書籍に紐づく読書計画を取得する。
+     * 書籍に紐付く読書計画を取得する。
      */
     public function readingPlans(): HasMany
     {

@@ -116,15 +116,43 @@ class BookFeatureTest extends TestCase
     }
 
     // 不正なISBNまたは未来の出版日を入力した場合にバリデーションエラーが発生すること
-    public function test_book_validation_rejects_invalid_isbn_and_future_date(): void
+    // 不正な書籍情報が登録・更新時に拒否されること
+    public function test_book_validation_rejects_invalid_data(): void
     {
         $user = User::factory()->create();
-        $this->actingAs($user)->from(route('books.create'))
-            ->post(route('books.store'), $this->data([
-                'isbn' => '123', 'published_date' => now()->addDay()->toDateString(),
-            ]))
+
+        $data = $this->data([
+            'title' => str_repeat('a', 256),
+            'author' => str_repeat('a', 256),
+            'isbn' => '123',
+            'published_date' => now()->addDay()->toDateString(),
+            'image_url' => 'https://example.com/'.str_repeat('a', 256),
+        ]);
+
+        $this->actingAs($user)
+            ->from(route('books.create'))
+            ->post(route('books.store'), $data)
             ->assertRedirect(route('books.create'))
-            ->assertSessionHasErrors(['isbn', 'published_date']);
+            ->assertSessionHasErrors([
+                'title',
+                'author',
+                'isbn',
+                'published_date',
+                'image_url',
+            ]);
+
+        $book = Book::factory()->for($user)->create();
+
+        $this->from(route('books.edit', $book))
+            ->put(route('books.update', $book), $data)
+            ->assertRedirect(route('books.edit', $book))
+            ->assertSessionHasErrors([
+                'title',
+                'author',
+                'isbn',
+                'published_date',
+                'image_url',
+            ]);
     }
 
     // 書籍の登録者が自身の書籍の編集画面にアクセスできること

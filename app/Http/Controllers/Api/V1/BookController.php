@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 class BookController extends Controller
 {
     /**
-     * 書籍一覧を検索条件に応じて取得する。
+     * 書籍一覧取得
      */
     public function index(IndexBookRequest $request): AnonymousResourceCollection
     {
@@ -27,7 +27,9 @@ class BookController extends Controller
             ->with('genres')
             ->withAvg('reviews', 'rating')
             ->withCount('reviews')
-            ->when($validated['keyword'] ?? null, function (Builder $query, string $keyword): void {
+            ->when(isset($validated['keyword']), function (Builder $query) use ($validated): void {
+                $keyword = $validated['keyword'];
+
                 $query->where(function (Builder $query) use ($keyword): void {
                     $query->where('title', 'like', "%{$keyword}%")
                         ->orWhere('author', 'like', "%{$keyword}%")
@@ -40,13 +42,14 @@ class BookController extends Controller
                 });
             })
             ->orderBy('id')
-            ->paginate(10);
+            ->paginate((int) ($validated['per_page'] ?? 10))
+            ->withQueryString();
 
         return BookResource::collection($books);
     }
 
     /**
-     * 指定された書籍の詳細情報を取得する。
+     * 書籍詳細取得
      */
     public function show(Book $book): BookResource
     {
@@ -59,7 +62,7 @@ class BookController extends Controller
     }
 
     /**
-     * 認証済みユーザーの書籍を新規登録する。
+     * 認証済みユーザーの書籍を新規登録
      */
     public function store(StoreBookRequest $request): JsonResponse
     {
@@ -86,7 +89,7 @@ class BookController extends Controller
     }
 
     /**
-     * 所有者が登録済みの書籍情報を更新する。
+     * 書籍情報更新
      */
     public function update(UpdateBookRequest $request, Book $book): JsonResponse
     {
@@ -111,7 +114,7 @@ class BookController extends Controller
     }
 
     /**
-     * 所有者が登録済みの書籍を削除する。
+     * 書籍削除
      */
     public function destroy(Book $book): Response
     {

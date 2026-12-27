@@ -16,7 +16,9 @@ use Illuminate\View\View;
 
 class ReadingPlanController extends Controller
 {
-    // ログインユーザーの読書計画一覧を表示する。
+    /**
+     * 読書計画一覧表示
+     */
     public function index(IndexReadingPlanRequest $request): View
     {
         /** @var User $user */
@@ -41,7 +43,9 @@ class ReadingPlanController extends Controller
         ));
     }
 
-    // 読書計画作成画面を表示する。
+    /**
+     * 読書計画作成画面表示
+     */
     public function create(): View
     {
         $books = Book::orderBy('title')
@@ -51,7 +55,9 @@ class ReadingPlanController extends Controller
         return view('reading-plans.create', compact('books'));
     }
 
-    // 新規読書計画を登録する。
+    /**
+     * 新規読書計画登録
+     */
     public function store(StoreReadingPlanRequest $request): RedirectResponse
     {
         /** @var User $user */
@@ -88,7 +94,9 @@ class ReadingPlanController extends Controller
             ->with('success', '読書計画を登録しました。');
     }
 
-    // 読書計画編集画面を表示する。
+    /**
+     * 読書計画編集画面表示
+     */
     public function edit(ReadingPlan $plan): View
     {
         $this->authorize('update', $plan);
@@ -98,7 +106,9 @@ class ReadingPlanController extends Controller
         return view('reading-plans.edit', compact('readingPlan'));
     }
 
-    // 読書計画の期日を更新する。
+    /**
+     * 読書計画更新
+     */
     public function update(
         UpdateReadingPlanRequest $request,
         ReadingPlan $plan
@@ -146,7 +156,9 @@ class ReadingPlanController extends Controller
             ->with('success', '読書計画を更新しました。');
     }
 
-    // 読書計画を読了状態に変更する。
+    /**
+     * 読書計画を読了状態に変更する。
+     */
     public function complete(ReadingPlan $plan): RedirectResponse
     {
         $this->authorize('complete', $plan);
@@ -173,7 +185,9 @@ class ReadingPlanController extends Controller
             ->with('success', '読書計画を読了しました。');
     }
 
-    // 読書計画を削除する。
+    /**
+     * 所有者の読書計画を削除する。
+     */
     public function destroy(ReadingPlan $plan): RedirectResponse
     {
         $this->authorize('delete', $plan);

@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -16,22 +15,36 @@ class UpdateGenreRequest extends FormRequest
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
+    // バリデーションルール
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', Rule::unique('genres', 'name')->ignore($this->route('genre')->id)],
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('genres', 'name')
+                    ->ignore($this->route('genre')->id),
+            ],
         ];
     }
 
+    // バリデーションエラーメッセージで使用する属性名を定義
     public function attributes(): array
     {
         return [
             'name' => 'ジャンル名',
+        ];
+    }
+
+    // バリデーションエラーメッセージ
+    public function messages(): array
+    {
+        return [
+            'name.required' => 'ジャンル名を入力してください。',
+            'name.string' => 'ジャンル名は文字列で入力してください。',
+            'name.max' => 'ジャンル名は255文字以内で入力してください。',
+            'name.unique' => 'このジャンル名は既に登録されています。',
         ];
     }
 }

@@ -29,8 +29,9 @@ class Handler extends ExceptionHandler
         });
     }
 
+    // APIリクエストの例外レスポンスをJSON形式で返すか判定する。
     #[Override]
-    protected function shouldReturnJson($request, Throwable $e)
+    protected function shouldReturnJson($request, Throwable $e): bool
     {
         return $request->is('api/*') || parent::shouldReturnJson($request, $e);
     }

@@ -4,14 +4,13 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Review extends Model
 {
     use HasFactory;
 
-    /**
-     * マスアサインメント可能な属性を定義する。
-     */
     protected $fillable = [
         'user_id',
         'book_id',
@@ -20,26 +19,26 @@ class Review extends Model
     ];
 
     /**
-     * ユーザーとのリレーション（１対多）
+     * レビューを投稿したユーザーを取得する。
      */
-    public function user()
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
     /**
-     * いいねしたユーザーとのリレーション（多対多）
+     * レビューにいいねしたユーザーを取得する。
      */
-    public function likedByUsers()
+    public function likedByUsers(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'review_likes')
             ->withTimestamps();
     }
 
     /**
-     * 書籍とのリレーション（１対多）
+     * レビューの投稿対象である書籍を取得する。
      */
-    public function book()
+    public function book(): BelongsTo
     {
         return $this->belongsTo(Book::class);
     }

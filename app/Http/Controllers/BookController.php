@@ -15,13 +15,17 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
 class BookController extends Controller
 {
-    // 書籍一覧を検索・絞り込み・並び替えして表示する。
+    /**
+     * 書籍一覧表示
+     */
     public function index(IndexBookRequest $request): View
     {
         $validated = $request->validated();
@@ -65,12 +69,24 @@ class BookController extends Controller
         return view('books.index', compact('books', 'genres'));
     }
 
-    public function show(Book $book)
+    /**
+     * 書籍詳細画面表示
+     */
+    public function show(Book $book): View
     {
+        $book->load([
+            'genres',
+            'reviews.user',
+            'reviews.likedByUsers',
+        ]);
+
         return view('books.show', compact('book'));
     }
 
-    public function create()
+    /**
+     * 書籍登録画面表示
+     */
+    public function create(): View
     {
 
         $genres = Genre::all();
@@ -78,7 +94,10 @@ class BookController extends Controller
         return view('books.create', compact('genres'));
     }
 
-    public function store(StoreBookRequest $request)
+    /**
+     * 書籍登録（ジャンルを紐づける）
+     */
+    public function store(StoreBookRequest $request): RedirectResponse
     {
         $validated = $request->validated();
 
@@ -87,15 +106,20 @@ class BookController extends Controller
 
         $validated['user_id'] = auth()->id();
 
-        $book = Book::create($validated);
+        DB::transaction(function () use ($validated, $genreIds): void {
+            $book = Book::create($validated);
 
-        $book->genres()->sync($genreIds);
+            $book->genres()->sync($genreIds);
+        });
 
         return redirect()->route('books.index')
             ->with('success', '書籍登録に成功しました。');
     }
 
-    public function edit(Book $book)
+    /**
+     * 書籍編集画面表示
+     */
+    public function edit(Book $book): View
     {
         $this->authorize('update', $book);
         $genres = Genre::all();
@@ -103,7 +127,10 @@ class BookController extends Controller
         return view('books.edit', compact('book', 'genres'));
     }
 
-    public function update(UpdateBookRequest $request, Book $book)
+    /**
+     * 書籍情報とジャンル紐付けを更新
+     */
+    public function update(UpdateBookRequest $request, Book $book): RedirectResponse
     {
         $this->authorize('update', $book);
 
@@ -120,18 +147,22 @@ class BookController extends Controller
             ->with('success', '書籍情報を更新しました。');
     }
 
-    public function destroy(Book $book)
+    /**
+     * 書籍削除
+     */
+    public function destroy(Book $book): RedirectResponse
     {
         $this->authorize('delete', $book);
 
-        $book->genres()->detach();
         $book->delete();
 
         return redirect()->route('books.index')
             ->with('success', '書籍を削除しました。');
     }
 
-    // ISBNを指定して書籍情報を検索する。
+    /**
+     * ISBNを指定して書籍情報を検索する。
+     */
     public function searchByIsbn(
         SearchBookByIsbnRequest $request,
         GoogleBooksService $googleBooksService
